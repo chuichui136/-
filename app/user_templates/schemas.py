@@ -90,3 +90,16 @@ class UserTemplate(UserTemplateBase):
     id: UUID = Field(default_factory=uuid4)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+TemplateValue = str | int | float | bool | None
+
+
+class UserTemplateRenderRequest(BaseModel):
+    variables: dict[str, TemplateValue] = Field(default_factory=dict)
+
+
+class UserTemplateRenderResponse(BaseModel):
+    template_id: UUID
+    rendered_content: str
+    variables: dict[str, TemplateValue]

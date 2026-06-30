@@ -2,7 +2,7 @@
 
 FastAPI service for the user template project. The current scope sets up the
 application structure, configuration, route registration, a health check
-endpoint, and the user template domain model with an in-memory repository.
+endpoint, and user template CRUD/render APIs backed by an in-memory repository.
 
 ## Requirements
 
@@ -42,6 +42,34 @@ Expected response:
 }
 ```
 
+## User Templates
+
+The API is mounted under `/api/v1/user-templates`.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/user-templates \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "Welcome email",
+    "template_type": "email",
+    "content": "Hello {{ first_name }}",
+    "variables": [{"name": "first_name", "required": true}]
+  }'
+```
+
+Available operations:
+
+- `POST /api/v1/user-templates` creates a template.
+- `GET /api/v1/user-templates` lists templates. Pass
+  `include_inactive=false` to hide inactive templates.
+- `GET /api/v1/user-templates/{id}` returns one template.
+- `PATCH /api/v1/user-templates/{id}` updates a template.
+- `DELETE /api/v1/user-templates/{id}` deletes a template.
+- `POST /api/v1/user-templates/{id}/render` renders `{{ variable }}`
+  placeholders with request variables and configured defaults.
+
+OpenAPI documentation is available at `http://127.0.0.1:8000/docs`.
+
 ## Project Layout
 
 ```text
@@ -65,4 +93,4 @@ app/
 - `app.user_templates.schemas` defines Pydantic domain schemas and validation.
 - `app.user_templates.repository` exposes a repository interface plus an
   in-memory implementation that can be replaced by a database-backed adapter.
-- `app.user_templates.router` is reserved for the upcoming user template API.
+- `app.user_templates.router` exposes CRUD and render endpoints.

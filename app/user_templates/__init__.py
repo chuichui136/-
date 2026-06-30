@@ -9,6 +9,8 @@ from app.user_templates.schemas import (
     TemplateVariable,
     UserTemplate,
     UserTemplateCreate,
+    UserTemplateRenderRequest,
+    UserTemplateRenderResponse,
     UserTemplateUpdate,
 )
 
@@ -19,6 +21,8 @@ __all__ = [
     "UserTemplate",
     "UserTemplateCreate",
     "UserTemplateNotFoundError",
+    "UserTemplateRenderRequest",
+    "UserTemplateRenderResponse",
     "UserTemplateRepository",
     "UserTemplateUpdate",
 ]
