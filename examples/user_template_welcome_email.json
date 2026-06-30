@@ -1,0 +1,26 @@
+{
+  "name": "Welcome email",
+  "description": "Send a first-login welcome message.",
+  "template_type": "email",
+  "content": "Hello {{ first_name }}, welcome to {{ product }}. Your role is {{ role }}.",
+  "variables": [
+    {
+      "name": "first_name",
+      "description": "Recipient first name",
+      "required": true
+    },
+    {
+      "name": "product",
+      "description": "Product name",
+      "required": false,
+      "default": "Torun"
+    },
+    {
+      "name": "role",
+      "description": "Role shown in the welcome message",
+      "required": false,
+      "default": "member"
+    }
+  ],
+  "is_active": true
+}
