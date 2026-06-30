@@ -1,9 +1,8 @@
 # User Template API
 
-FastAPI service scaffold for the user template project. The current scope sets
-up the application structure, configuration, route registration, and a health
-check endpoint so later records can add the user template domain model,
-storage, and REST APIs.
+FastAPI service for the user template project. The current scope sets up the
+application structure, configuration, route registration, a health check
+endpoint, and the user template domain model with an in-memory repository.
 
 ## Requirements
 
@@ -54,11 +53,16 @@ app/
   core/
     config.py
   user_templates/
+    repository.py
     router.py
+    schemas.py
   main.py
 ```
 
 - `app.main` builds the FastAPI application.
 - `app.core.config` loads application settings from environment variables.
 - `app.api.router` registers versioned API routes.
-- `app.user_templates` is reserved for the upcoming user template module.
+- `app.user_templates.schemas` defines Pydantic domain schemas and validation.
+- `app.user_templates.repository` exposes a repository interface plus an
+  in-memory implementation that can be replaced by a database-backed adapter.
+- `app.user_templates.router` is reserved for the upcoming user template API.
