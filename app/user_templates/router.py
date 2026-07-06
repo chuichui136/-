@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
+from app.auth.security import require_permission
 from app.user_templates.repository import (
     InMemoryUserTemplateRepository,
     UserTemplateNotFoundError,
@@ -39,6 +40,7 @@ RepositoryDependency = Annotated[
     response_model=UserTemplate,
     status_code=status.HTTP_201_CREATED,
     summary="Create a user template",
+    dependencies=[Depends(require_permission("user_templates:create"))],
 )
 def create_user_template(
     payload: UserTemplateCreate,
@@ -51,6 +53,7 @@ def create_user_template(
     "",
     response_model=list[UserTemplate],
     summary="List user templates",
+    dependencies=[Depends(require_permission("user_templates:read"))],
 )
 def list_user_templates(
     repository: RepositoryDependency,
@@ -63,6 +66,7 @@ def list_user_templates(
     "/{template_id}",
     response_model=UserTemplate,
     summary="Get a user template",
+    dependencies=[Depends(require_permission("user_templates:read"))],
 )
 def get_user_template(
     template_id: UUID,
@@ -78,6 +82,7 @@ def get_user_template(
     "/{template_id}",
     response_model=UserTemplate,
     summary="Update a user template",
+    dependencies=[Depends(require_permission("user_templates:update"))],
 )
 def update_user_template(
     template_id: UUID,
@@ -94,6 +99,7 @@ def update_user_template(
     "/{template_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a user template",
+    dependencies=[Depends(require_permission("user_templates:delete"))],
 )
 def delete_user_template(
     template_id: UUID,
@@ -110,6 +116,7 @@ def delete_user_template(
     "/{template_id}/render",
     response_model=UserTemplateRenderResponse,
     summary="Render a user template",
+    dependencies=[Depends(require_permission("user_templates:render"))],
 )
 def render_user_template(
     template_id: UUID,

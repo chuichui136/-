@@ -27,6 +27,8 @@ The service starts at `http://127.0.0.1:8000`.
 
 ## Health Check
 
+The health endpoint is public and does not require authentication:
+
 ```bash
 curl http://127.0.0.1:8000/api/v1/health
 ```
@@ -42,6 +44,65 @@ Expected response:
 }
 ```
 
+## Authentication and RBAC
+
+The service exposes a demo login endpoint for local development:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username": "admin", "password": "admin-password"}'
+```
+
+Successful login returns a bearer token:
+
+```json
+{
+  "access_token": "admin-token",
+  "token_type": "bearer",
+  "role": "template_admin",
+  "permissions": [
+    "user_templates:create",
+    "user_templates:delete",
+    "user_templates:read",
+    "user_templates:render",
+    "user_templates:update"
+  ]
+}
+```
+
+Use the token on protected requests:
+
+```bash
+TOKEN=admin-token
+curl http://127.0.0.1:8000/api/v1/user-templates \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Preconfigured local users:
+
+| Username | Password | Role | Permissions |
+| --- | --- | --- | --- |
+| `admin` | `admin-password` | `template_admin` | All template permissions |
+| `editor` | `editor-password` | `template_editor` | Create, read, update, render |
+| `viewer` | `viewer-password` | `template_viewer` | Read |
+
+User template permission matrix:
+
+| Method | Path | Permission |
+| --- | --- | --- |
+| `POST` | `/api/v1/user-templates` | `user_templates:create` |
+| `GET` | `/api/v1/user-templates` | `user_templates:read` |
+| `GET` | `/api/v1/user-templates/{id}` | `user_templates:read` |
+| `PATCH` | `/api/v1/user-templates/{id}` | `user_templates:update` |
+| `DELETE` | `/api/v1/user-templates/{id}` | `user_templates:delete` |
+| `POST` | `/api/v1/user-templates/{id}/render` | `user_templates:render` |
+| `GET` | `/api/v1/health` | Public |
+
+Anonymous or invalid bearer tokens return `401`. Authenticated users without
+the required permission return `403`. OpenAPI documentation exposes the bearer
+authentication scheme at `http://127.0.0.1:8000/docs`.
+
 ## User Templates
 
 The API is mounted under `/api/v1/user-templates`.
@@ -50,6 +111,7 @@ Create a typical email template:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/user-templates \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   --data-binary @examples/user_template_welcome_email.json
 ```
@@ -59,6 +121,7 @@ Render the template with request variables. Replace `$TEMPLATE_ID` with the
 
 ```bash
 curl -X POST "http://127.0.0.1:8000/api/v1/user-templates/$TEMPLATE_ID/render" \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   --data-binary @examples/render_welcome_email.json
 ```
@@ -81,6 +144,7 @@ Update a template:
 
 ```bash
 curl -X PATCH "http://127.0.0.1:8000/api/v1/user-templates/$TEMPLATE_ID" \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"name": "Updated welcome email", "is_active": false}'
 ```
@@ -88,7 +152,8 @@ curl -X PATCH "http://127.0.0.1:8000/api/v1/user-templates/$TEMPLATE_ID" \
 Delete a template:
 
 ```bash
-curl -X DELETE "http://127.0.0.1:8000/api/v1/user-templates/$TEMPLATE_ID"
+curl -X DELETE "http://127.0.0.1:8000/api/v1/user-templates/$TEMPLATE_ID" \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 Available operations:
@@ -135,6 +200,9 @@ app/
     routes/
       health.py
     router.py
+  auth/
+    router.py
+    security.py
   core/
     config.py
   user_templates/
@@ -147,6 +215,9 @@ app/
 - `app.main` builds the FastAPI application.
 - `app.core.config` loads application settings from environment variables.
 - `app.api.router` registers versioned API routes.
+- `app.auth.router` exposes the local login endpoint.
+- `app.auth.security` defines demo roles, bearer token handling, and
+  permission dependencies.
 - `app.user_templates.schemas` defines Pydantic domain schemas and validation.
 - `app.user_templates.repository` exposes a repository interface plus an
   in-memory implementation that can be replaced by a database-backed adapter.

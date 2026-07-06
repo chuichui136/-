@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth.security import token_for_username
 from app.main import app
 from app.user_templates.repository import InMemoryUserTemplateRepository
 from app.user_templates.router import get_user_template_repository
@@ -33,9 +34,14 @@ def assert_validation_error(response_json: dict[str, object], field_name: str) -
     assert any(field_name in error["loc"] for error in detail)
 
 
+def auth_headers(username: str = "admin") -> dict[str, str]:
+    return {"Authorization": f"Bearer {token_for_username(username)}"}
+
+
 def create_example_template(client: TestClient) -> dict[str, object]:
     response = client.post(
         "/api/v1/user-templates",
+        headers=auth_headers(),
         json=load_example("user_template_welcome_email.json"),
     )
 
@@ -49,6 +55,7 @@ def render_example_template(
 ) -> dict[str, object]:
     response = client.post(
         f"/api/v1/user-templates/{template_id}/render",
+        headers=auth_headers(),
         json=load_example("render_welcome_email.json"),
     )
 
@@ -115,16 +122,20 @@ def test_template_crud_flow_covers_list_detail_update_and_delete(
     created = create_example_template(client)
     template_id = str(created["id"])
 
-    list_response = client.get("/api/v1/user-templates")
+    list_response = client.get("/api/v1/user-templates", headers=auth_headers())
     assert list_response.status_code == 200
     assert [template["id"] for template in list_response.json()] == [template_id]
 
-    detail_response = client.get(f"/api/v1/user-templates/{template_id}")
+    detail_response = client.get(
+        f"/api/v1/user-templates/{template_id}",
+        headers=auth_headers(),
+    )
     assert detail_response.status_code == 200
     assert detail_response.json()["id"] == template_id
 
     update_response = client.patch(
         f"/api/v1/user-templates/{template_id}",
+        headers=auth_headers(),
         json={
             "name": "Updated welcome email",
             "content": "Hi {{ first_name }} from {{ product }}",
@@ -135,15 +146,24 @@ def test_template_crud_flow_covers_list_detail_update_and_delete(
     assert update_response.json()["name"] == "Updated welcome email"
     assert update_response.json()["is_active"] is False
 
-    active_only_response = client.get("/api/v1/user-templates?include_inactive=false")
+    active_only_response = client.get(
+        "/api/v1/user-templates?include_inactive=false",
+        headers=auth_headers(),
+    )
     assert active_only_response.status_code == 200
     assert active_only_response.json() == []
 
-    delete_response = client.delete(f"/api/v1/user-templates/{template_id}")
+    delete_response = client.delete(
+        f"/api/v1/user-templates/{template_id}",
+        headers=auth_headers(),
+    )
     assert delete_response.status_code == 204
     assert delete_response.content == b""
 
-    missing_response = client.get(f"/api/v1/user-templates/{template_id}")
+    missing_response = client.get(
+        f"/api/v1/user-templates/{template_id}",
+        headers=auth_headers(),
+    )
     assert missing_response.status_code == 404
     assert_error_detail(missing_response.json(), message="user template not found")
 
@@ -153,6 +173,7 @@ def test_template_create_update_and_render_validation_failures(
 ) -> None:
     invalid_create_response = client.post(
         "/api/v1/user-templates",
+        headers=auth_headers(),
         json={
             **load_example("user_template_welcome_email.json"),
             "name": " ",
@@ -163,6 +184,7 @@ def test_template_create_update_and_render_validation_failures(
 
     duplicate_variables_response = client.patch(
         f"/api/v1/user-templates/{create_example_template(client)['id']}",
+        headers=auth_headers(),
         json={
             "variables": [
                 {"name": "first_name", "required": True},
@@ -178,6 +200,7 @@ def test_template_create_update_and_render_validation_failures(
     )
     missing_required_response = client.post(
         f"/api/v1/user-templates/{missing_required_template['id']}/render",
+        headers=auth_headers(),
         json={"variables": {}},
     )
     assert missing_required_response.status_code == 400
@@ -188,6 +211,7 @@ def test_template_create_update_and_render_validation_failures(
 
     unknown_placeholder_template_response = client.post(
         "/api/v1/user-templates",
+        headers=auth_headers(),
         json={
             **load_example("user_template_welcome_email.json"),
             "content": "Hello {{ first_name }} from {{ organization }}",
@@ -196,6 +220,7 @@ def test_template_create_update_and_render_validation_failures(
     assert unknown_placeholder_template_response.status_code == 201
     unknown_placeholder_response = client.post(
         f"/api/v1/user-templates/{unknown_placeholder_template_response.json()['id']}/render",
+        headers=auth_headers(),
         json=load_example("render_welcome_email.json"),
     )
     assert unknown_placeholder_response.status_code == 400
@@ -209,13 +234,28 @@ def test_missing_template_operations_return_404(client: TestClient) -> None:
     missing_id = str(uuid4())
 
     for method, path, kwargs in [
-        ("get", f"/api/v1/user-templates/{missing_id}", {}),
-        ("patch", f"/api/v1/user-templates/{missing_id}", {"json": {"name": "Missing"}}),
-        ("delete", f"/api/v1/user-templates/{missing_id}", {}),
+        (
+            "get",
+            f"/api/v1/user-templates/{missing_id}",
+            {"headers": auth_headers()},
+        ),
+        (
+            "patch",
+            f"/api/v1/user-templates/{missing_id}",
+            {"headers": auth_headers(), "json": {"name": "Missing"}},
+        ),
+        (
+            "delete",
+            f"/api/v1/user-templates/{missing_id}",
+            {"headers": auth_headers()},
+        ),
         (
             "post",
             f"/api/v1/user-templates/{missing_id}/render",
-            {"json": load_example("render_welcome_email.json")},
+            {
+                "headers": auth_headers(),
+                "json": load_example("render_welcome_email.json"),
+            },
         ),
     ]:
         response = getattr(client, method)(path, **kwargs)
