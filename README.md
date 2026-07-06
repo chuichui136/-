@@ -3,6 +3,8 @@
 FastAPI service for the user template project. The current scope sets up the
 application structure, configuration, route registration, a health check
 endpoint, and user template CRUD/render APIs backed by an in-memory repository.
+It also includes a minimal authentication foundation with in-memory users,
+secure password hashing, bearer access tokens, and a current-user dependency.
 
 ## Requirements
 
@@ -41,6 +43,59 @@ Expected response:
   "environment": "local"
 }
 ```
+
+## Authentication
+
+The API is mounted under `/api/v1/auth`.
+
+For local development, the in-memory user repository starts with one demo user:
+
+```text
+username: demo
+password: demo-password
+```
+
+Create a bearer access token:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/token \
+  -H 'Content-Type: application/json' \
+  -d '{"username": "demo", "password": "demo-password"}'
+```
+
+Expected response shape:
+
+```json
+{
+  "access_token": "<jwt>",
+  "token_type": "bearer"
+}
+```
+
+Use the token to fetch the current user:
+
+```bash
+curl http://127.0.0.1:8000/api/v1/auth/me \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+Expected response shape:
+
+```json
+{
+  "id": "d8b68d1c-e499-4ec3-a300-fd7acfc67232",
+  "username": "demo",
+  "email": "demo@example.com",
+  "display_name": "Demo User",
+  "is_active": true,
+  "created_at": "2026-07-06T07:00:00Z",
+  "updated_at": "2026-07-06T07:00:00Z"
+}
+```
+
+Password hashes are stored only inside the user repository and are never returned
+by API responses. `GET /api/v1/auth/me` uses the shared `get_current_user`
+dependency and returns `401` when the bearer token is missing or invalid.
 
 ## User Templates
 
@@ -151,5 +206,12 @@ app/
 - `app.user_templates.repository` exposes a repository interface plus an
   in-memory implementation that can be replaced by a database-backed adapter.
 - `app.user_templates.router` exposes CRUD and render endpoints.
+- `app.auth.schemas` defines public user, login, and token schemas.
+- `app.auth.repository` exposes a user repository interface plus an in-memory
+  implementation that hashes passwords and returns public user models.
+- `app.auth.security` implements PBKDF2 password hashing and HS256 bearer token
+  creation/validation using the Python standard library.
+- `app.auth.dependencies` exposes `get_current_user` for protected endpoints.
+- `app.auth.router` exposes login and current-user endpoints.
 - `examples/` contains request bodies used by both README curl examples and
   automated delivery tests.

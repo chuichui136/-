@@ -232,6 +232,8 @@ def test_openapi_schema_is_available_for_delivery_review(client: TestClient) -> 
     assert response.status_code == 200
     openapi = response.json()
     assert "/api/v1/health" in openapi["paths"]
+    assert "/api/v1/auth/token" in openapi["paths"]
+    assert "/api/v1/auth/me" in openapi["paths"]
     assert "/api/v1/user-templates" in openapi["paths"]
     assert "/api/v1/user-templates/{template_id}" in openapi["paths"]
     assert "/api/v1/user-templates/{template_id}/render" in openapi["paths"]
